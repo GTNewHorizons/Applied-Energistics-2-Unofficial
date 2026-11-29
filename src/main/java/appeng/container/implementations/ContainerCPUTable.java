@@ -236,15 +236,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
                 serial = -1;
             }
 
-            ICraftingCPU newSelectedCpu = null;
-            if (serial != -1) {
-                for (ICraftingCPU cpu : lastCpuSet) {
-                    if (cpuSerialMap.getOrDefault(cpu, -1) == serial) {
-                        newSelectedCpu = cpu;
-                        break;
-                    }
-                }
-            }
+            final ICraftingCPU newSelectedCpu = serial != -1 ? findCpuBySerial(serial) : null;
 
             this.selectedCpuSerial = serial;
             if (onCPUChange != null) {

@@ -37,6 +37,7 @@ import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketValueConfig;
+import appeng.util.Platform;
 import appeng.util.ReadableNumberConverter;
 
 public class GuiCraftingCPUTable {
@@ -54,9 +55,10 @@ public class GuiCraftingCPUTable {
     public static final int CPU_TABLE_SLOT_HEIGHT = 23;
     private static final int PRIORITY_STEP_SMALL = 1;
     private static final int PRIORITY_STEP_LARGE = 10;
+    private static final int CPU_NAME_X = 3;
     private static final float CPU_NAME_SCALE = 0.8f;
     private static final float PRIORITY_BADGE_SCALE = 0.7f;
-    private static final int PRIORITY_BADGE_X = 3;
+    private static final int PRIORITY_BADGE_X = CPU_NAME_X;
     private static final int PRIORITY_BADGE_Y = 2;
     private static final int PRIORITY_BADGE_HEIGHT = 9;
     private static final int PRIORITY_BADGE_PAD_X = 2;
@@ -77,9 +79,6 @@ public class GuiCraftingCPUTable {
     private final GuiImgButton cpuSortButton;
     private final GuiImgButton cpuSortDirectionButton;
     private final GuiImgButton cpuPriorityDisplayButton;
-    private static final CPUSortBy[] CPU_SORT_ORDER = CPUSortBy.values();
-    private static final SortDir[] CPU_SORT_DIRECTION_ORDER = SortDir.values();
-    private static final CPUPriorityDisplay[] CPU_PRIORITY_DISPLAY_ORDER = CPUPriorityDisplay.values();
 
     private String selectedCPUName = "";
     private static final DecimalFormat DF = new DecimalFormat("#.##");
@@ -156,7 +155,8 @@ public class GuiCraftingCPUTable {
         final ItemStack cell64k = AEApi.instance().definitions().items().cell64k().maybeStack(1).orNull();
         {
             FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-            final CPUPriorityDisplay priorityDisplay = getPriorityDisplay();
+            final CPUPriorityDisplay priorityDisplay = (CPUPriorityDisplay) this.cpuPriorityDisplayButton
+                    .getCurrentValue();
             for (int i = firstCpu; i < firstCpu + CPU_TABLE_SLOTS; i++) {
                 if (i < 0 || i >= cpus.size()) {
                     continue;
@@ -206,7 +206,7 @@ public class GuiCraftingCPUTable {
                                 PRIORITY_BADGE_SCALE,
                                 PRIORITY_BADGE_PAD_X,
                                 cpu.getPriority()) + PRIORITY_BADGE_X + PRIORITY_BADGE_GAP
-                        : PRIORITY_BADGE_X;
+                        : CPU_NAME_X;
                 final int nameRight = cpu.getCrafting() != null ? JOB_ICON_X - 1 : CPU_TABLE_SLOT_WIDTH - 3;
 
                 String name = cpu.getName();
@@ -245,7 +245,7 @@ public class GuiCraftingCPUTable {
 
                     GL11.glPopMatrix();
                     GL11.glPushMatrix();
-                    GL11.glTranslatef(x + CPU_TABLE_SLOT_WIDTH - 19, y + 3, 0);
+                    GL11.glTranslatef(x + JOB_ICON_X, y + 3, 0);
 
                     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LIGHTING_BIT);
                     RenderHelper.enableGUIStandardItemLighting();
@@ -484,18 +484,18 @@ public class GuiCraftingCPUTable {
         return Math.round(font.getStringWidth(priorityLabel(priority)) * scale) + 2 * padX;
     }
 
-    private int drawPriorityChip(FontRenderer font, int left, int top, int height, float scale, int padX,
-            int priority) {
+    private static int drawPriorityChip(FontRenderer font, int left, int top, int height, float scale, int padX, int priority) {
         final String label = priorityLabel(priority);
         final int width = priorityChipWidth(font, priority, scale, padX);
         final int fill = opaque(
                 priority > 0 ? ColorUtils.craftingStatusCPUPriorityRaised.getColor()
                         : ColorUtils.craftingStatusCPUPriorityLowered.getColor());
 
-        // outline first, then the fill inset by a pixel
+        // outline
         AEBaseGui.drawRect(left, top, left + width, top + height, shade(fill, 0.55f));
         AEBaseGui.drawRect(left + 1, top + 1, left + width - 1, top + height - 1, fill);
 
+        // inset fill
         GL11.glPushMatrix();
         GL11.glTranslatef(left + padX, top + (height - font.FONT_HEIGHT * scale) / 2.0f + 0.5f, 0);
         GL11.glScalef(scale, scale, 1.0f);
@@ -585,16 +585,8 @@ public class GuiCraftingCPUTable {
     }
 
     public boolean actionPerformed(GuiButton btn, boolean backwards) {
-        if (btn == this.cpuPriorityDisplayButton) {
-            cyclePriorityDisplay(backwards);
-            return true;
-        }
-        if (btn == this.cpuSortDirectionButton) {
-            cycleSortDirection(backwards);
-            return true;
-        }
-        if (btn == this.cpuSortButton) {
-            cycleSortMode(backwards);
+        if (btn == this.cpuSortButton || btn == this.cpuSortDirectionButton || btn == this.cpuPriorityDisplayButton) {
+            cycleSetting((GuiImgButton) btn, backwards);
             return true;
         }
         return false;
@@ -608,68 +600,14 @@ public class GuiCraftingCPUTable {
         }
     }
 
-    private void cycleSortMode(boolean backwards) {
-        CPUSortBy current = (CPUSortBy) this.cpuSortButton.getCurrentValue();
-        int index = 0;
-        for (int i = 0; i < CPU_SORT_ORDER.length; i++) {
-            if (CPU_SORT_ORDER[i] == current) {
-                index = i;
-                break;
-            }
-        }
-        int nextIndex = backwards ? index - 1 : index + 1;
-        if (nextIndex < 0) {
-            nextIndex = CPU_SORT_ORDER.length - 1;
-        } else if (nextIndex >= CPU_SORT_ORDER.length) {
-            nextIndex = 0;
-        }
-        CPUSortBy next = CPU_SORT_ORDER[nextIndex];
-        this.cpuSortButton.set(next);
-        AEConfig.instance.settings.putSetting(Settings.CPU_SORT_BY, next);
-    }
-
-    private void cyclePriorityDisplay(boolean backwards) {
-        final CPUPriorityDisplay current = (CPUPriorityDisplay) this.cpuPriorityDisplayButton.getCurrentValue();
-        int index = 0;
-        for (int i = 0; i < CPU_PRIORITY_DISPLAY_ORDER.length; i++) {
-            if (CPU_PRIORITY_DISPLAY_ORDER[i] == current) {
-                index = i;
-                break;
-            }
-        }
-        int nextIndex = backwards ? index - 1 : index + 1;
-        if (nextIndex < 0) {
-            nextIndex = CPU_PRIORITY_DISPLAY_ORDER.length - 1;
-        } else if (nextIndex >= CPU_PRIORITY_DISPLAY_ORDER.length) {
-            nextIndex = 0;
-        }
-        CPUPriorityDisplay next = CPU_PRIORITY_DISPLAY_ORDER[nextIndex];
-        this.cpuPriorityDisplayButton.set(next);
-        AEConfig.instance.settings.putSetting(Settings.CPU_PRIORITY_DISPLAY, next);
-    }
-
-    private static CPUPriorityDisplay getPriorityDisplay() {
-        return (CPUPriorityDisplay) AEConfig.instance.settings.getSetting(Settings.CPU_PRIORITY_DISPLAY);
-    }
-
-    private void cycleSortDirection(boolean backwards) {
-        SortDir current = (SortDir) this.cpuSortDirectionButton.getCurrentValue();
-        int index = 0;
-        for (int i = 0; i < CPU_SORT_DIRECTION_ORDER.length; i++) {
-            if (CPU_SORT_DIRECTION_ORDER[i] == current) {
-                index = i;
-                break;
-            }
-        }
-        int nextIndex = backwards ? index - 1 : index + 1;
-        if (nextIndex < 0) {
-            nextIndex = CPU_SORT_DIRECTION_ORDER.length - 1;
-        } else if (nextIndex >= CPU_SORT_DIRECTION_ORDER.length) {
-            nextIndex = 0;
-        }
-        SortDir next = CPU_SORT_DIRECTION_ORDER[nextIndex];
-        this.cpuSortDirectionButton.set(next);
-        AEConfig.instance.settings.putSetting(Settings.CPU_SORT_DIRECTION, next);
+    /**
+     * Cycles a setting button to its next value and saves it (client-side).
+     */
+    private static void cycleSetting(GuiImgButton button, boolean backwards) {
+        final Settings setting = button.getSetting();
+        final Enum<?> next = Platform.rotateEnum(button.getCurrentValue(), backwards, setting.getPossibleValues());
+        button.set(next);
+        AEConfig.instance.settings.putSetting(setting, next);
     }
 
     /**

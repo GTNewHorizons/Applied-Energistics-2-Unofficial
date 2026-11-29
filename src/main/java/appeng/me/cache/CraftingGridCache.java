@@ -405,8 +405,7 @@ public class CraftingGridCache
 
     protected void updateCPUClusters() {
         this.craftingCPUClusters.clear();
-        this.cpuTickOrder.clear();
-        this.cpuTickOrderDirty = true;
+        this.invalidateCpuTickOrder();
 
         for (Object cls : StreamSupport.stream(grid.getMachinesClasses().spliterator(), false)
                 .filter(TileCraftingStorageTile.class::isAssignableFrom).toArray()) {
