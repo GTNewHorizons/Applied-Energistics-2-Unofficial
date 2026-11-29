@@ -129,12 +129,14 @@ import appeng.util.inv.AdaptorDualityInterface;
 import appeng.util.inv.AdaptorFluidHandler;
 import appeng.util.inv.AdaptorIInventory;
 import appeng.util.inv.AdaptorMEChest;
+import appeng.util.inv.AdaptorP2PFluid;
 import appeng.util.inv.IInventoryDestination;
 import appeng.util.inv.ItemSlot;
 import appeng.util.inv.MEInventoryCrafting;
 import appeng.util.inv.WrapperInvSlot;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.Loader;
+import gregtech.api.metatileentity.BaseMetaPipeEntity;
 
 public class DualityInterface implements IGridTickable, IStorageMonitorable, IInventoryDestination, IAEAppEngInventory,
         IConfigManagerHost, ICraftingProvider, IUpgradeableHost, IPriorityHost, IGridProxyable, IStorageInterceptor {
@@ -363,7 +365,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         this.waitingToSend.add(is);
 
         try {
-            this.gridProxy.getTick().wakeDevice(this.gridProxy.getNode());
+            this.gridProxy.getTick().alertDevice(this.gridProxy.getNode());
         } catch (final GridAccessException e) {
             // :P
         }
@@ -706,9 +708,10 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
         final boolean couldDoWork = this.updateStorage();
         final boolean hasWorkToDo = this.hasWorkToDo();
-        return (hasWorkToDo || (sentItems && this.hasItemsToSend()))
-                ? (couldDoWork ? TickRateModulation.URGENT : TickRateModulation.SLOWER)
-                : TickRateModulation.SLEEP;
+        if (hasWorkToDo || this.hasItemsToSend()) {
+            return couldDoWork || sentItems ? TickRateModulation.URGENT : TickRateModulation.SLOWER;
+        }
+        return TickRateModulation.SLEEP;
     }
 
     // Returns if it successfully sent some items
@@ -722,8 +725,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
         boolean sentSomething = false;
         for (final ForgeDirection s : possibleDirections) {
-            final TileEntity te = w
-                    .getTileEntity(tile.xCoord + s.offsetX, tile.yCoord + s.offsetY, tile.zCoord + s.offsetZ);
+            final TileEntity te = Platform
+                    .getLoadedTileEntity(w, tile.xCoord + s.offsetX, tile.yCoord + s.offsetY, tile.zCoord + s.offsetZ);
 
             if (te == null) continue;
 
@@ -1065,6 +1068,12 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             return isEmpty;
         }
 
+        if (ad instanceof AdaptorP2PFluid adaptorP2PFluid) {
+            if (adaptorP2PFluid.containsItems()) {
+                return false;
+            }
+        }
+
         return hasOnlyIgnoredItems;
     }
 
@@ -1246,8 +1255,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         final ArrayList<VerifiedAcceptors> verifiedSides = new ArrayList<>();
 
         for (final ForgeDirection s : possibleDirections) {
-            final TileEntity te = w
-                    .getTileEntity(tile.xCoord + s.offsetX, tile.yCoord + s.offsetY, tile.zCoord + s.offsetZ);
+            final TileEntity te = Platform
+                    .getLoadedTileEntity(w, tile.xCoord + s.offsetX, tile.yCoord + s.offsetY, tile.zCoord + s.offsetZ);
 
             if (te == null) continue;
 
@@ -1395,8 +1404,11 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             boolean allAreBusy = true;
 
             for (final ForgeDirection s : possibleDirections) {
-                final TileEntity te = w
-                        .getTileEntity(tile.xCoord + s.offsetX, tile.yCoord + s.offsetY, tile.zCoord + s.offsetZ);
+                final TileEntity te = Platform.getLoadedTileEntity(
+                        w,
+                        tile.xCoord + s.offsetX,
+                        tile.yCoord + s.offsetY,
+                        tile.zCoord + s.offsetZ);
                 if (te != null && te.getClass().getName().equals("li.cil.oc.common.tileentity.Adapter")) continue;
                 final InventoryAdaptor ad = InventoryAdaptor.getAdaptor(te, s.getOpposite());
                 if (ad != null) {
@@ -1589,6 +1601,11 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             }
 
             final InventoryAdaptor adaptor = InventoryAdaptor.getAdaptor(directedTile, direction.getOpposite());
+            // EnderIO conduits and GT pipes are transport, not a target machine
+            if (adaptor instanceof AdaptorConduitBandle
+                    || (Platform.isGTLoaded && directedTile instanceof BaseMetaPipeEntity)) {
+                continue;
+            }
             if (directedTile instanceof ICraftingMachine || adaptor != null) {
                 if (directedTile instanceof IInventory && ((IInventory) directedTile).getSizeInventory() == 0) {
                     continue;

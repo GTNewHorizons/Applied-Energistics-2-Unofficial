@@ -20,12 +20,12 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
@@ -131,6 +131,8 @@ public class CraftingGridCache
     protected final OreListMultiMap<ICraftingPatternDetails> craftableItemSubstitutes = new OreListMultiMap<>();
     protected final Map<IAEItemStack, ImmutableList<ICraftingPatternDetails>> craftableItemsLegacy = new HashMap<>();
     protected final Map<IAEStack<?>, ImmutableList<ICraftingPatternDetails>> craftableItems = new HashMap<>();
+    private ImmutableMap<IAEStack<?>, ImmutableList<ICraftingPatternDetails>> craftableItemsSnapshot = ImmutableMap
+            .of();
     protected final Map<UUID, ICraftingPatternDetails> inputOnlyPatterns = new HashMap<>();
     protected final Map<String, CraftingLinkNexus> craftingLinks = new HashMap<>();
     protected final Multimap<IAEStack, CraftingWatcher> interests = HashMultimap.create();
@@ -374,7 +376,7 @@ public class CraftingGridCache
                     craftableItemSubstitutes.put(ais, details);
                 }
 
-                Set<ICraftingPatternDetails> methods = tmpCraft.computeIfAbsent(out, k -> new TreeSet<>(COMPARATOR));
+                Set<ICraftingPatternDetails> methods = tmpCraft.computeIfAbsent(out, k -> new LinkedHashSet<>());
 
                 methods.add(details);
             }
@@ -384,11 +386,17 @@ public class CraftingGridCache
 
         // make them immutable
         for (final Entry<IAEStack<?>, Set<ICraftingPatternDetails>> e : tmpCraft.entrySet()) {
-            this.craftableItems.put(e.getKey(), ImmutableList.copyOf(e.getValue()));
+            // sort a list: a set ordered by priority alone would drop patterns of equal priority
+            final List<ICraftingPatternDetails> patterns = new ArrayList<>(e.getValue());
+            patterns.sort(Comparator.comparing(ICraftingPatternDetails::getPriority).reversed());
+            final ImmutableList<ICraftingPatternDetails> immutable = ImmutableList.copyOf(patterns);
+            this.craftableItems.put(e.getKey(), immutable);
 
             final IAEItemStack ais = stackConvert(e.getKey());
-            if (ais != null) craftableItemsLegacy.put(ais, ImmutableList.copyOf(e.getValue()));
+            if (ais != null) craftableItemsLegacy.put(ais, immutable);
         }
+
+        this.craftableItemsSnapshot = ImmutableMap.copyOf(this.craftableItems);
     }
 
     public ICraftingPatternDetails getInputOnlyPattern(final UUID uuid) {
@@ -575,7 +583,7 @@ public class CraftingGridCache
 
     @Override
     public ImmutableMap<IAEStack<?>, ImmutableList<ICraftingPatternDetails>> getCraftingMultiPatterns() {
-        return ImmutableMap.copyOf(this.craftableItems);
+        return this.craftableItemsSnapshot;
     }
 
     @Override
@@ -741,7 +749,7 @@ public class CraftingGridCache
         if (cpuCluster != null) {
             ICraftingLink submittedJob = cpuCluster.submitJob(this.grid, job, src, requestingMachine);
 
-            if (src instanceof PlayerSource playerSource && followCraft) {
+            if (submittedJob != null && src instanceof PlayerSource playerSource && followCraft) {
                 cpuCluster.togglePlayerFollowStatus(playerSource.player.getCommandSenderName());
             }
 

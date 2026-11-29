@@ -109,6 +109,11 @@ public class PartAdvancedLevelEmitter extends PartUpgradeable implements IAdvanc
     }
 
     @Override
+    public long getStoredAmount(final int slot) {
+        return this.lastReportedValue[slot];
+    }
+
+    @Override
     public boolean isSlotActive(final int slot) {
         return this.slotActive[slot];
     }
@@ -143,7 +148,7 @@ public class PartAdvancedLevelEmitter extends PartUpgradeable implements IAdvanc
 
     @MENetworkEventSubscribe
     public void channelChanged(final MENetworkChannelsChanged c) {
-        this.updateState();
+        this.configureWatchers();
     }
 
     private void updateState() {

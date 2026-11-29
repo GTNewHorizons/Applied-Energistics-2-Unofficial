@@ -35,6 +35,7 @@ public enum GuiText implements Localization {
     Interface,
     Config,
     StoredItems,
+    HideAllAvailable,
     StoredStacks,
     Patterns,
     ImportBus,
@@ -429,7 +430,8 @@ public enum GuiText implements Localization {
     HoldCtrlForContents,
 
     UpgradesInstalled,
-    FakeUpgrade;
+    FakeUpgrade,
+    InterfaceUpgrades;
 
     private final String root;
 
