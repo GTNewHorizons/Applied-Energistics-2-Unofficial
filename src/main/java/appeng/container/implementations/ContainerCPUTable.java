@@ -84,6 +84,8 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
     private static final Comparator<CraftingCPUStatus> CPU_COMPARATOR_AUTOMATION = Comparator
             .comparingInt((CraftingCPUStatus status) -> automationSortOrder(status.allowMode()))
             .thenComparing(CPU_COMPARATOR);
+    private static final Comparator<CraftingCPUStatus> CPU_COMPARATOR_PRIORITY = Comparator
+            .comparingInt(CraftingCPUStatus::getPriority).reversed().thenComparing(CPU_COMPARATOR);
 
     /**
      * @param parent         Container parent, of which this is a field
@@ -162,21 +164,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
     }
 
     private void sortCPUs() {
-        Comparator<CraftingCPUStatus> comparator = getComparatorForSortMode();
-        if (this.cpuSortDirection == SortDir.DESCENDING) {
-            comparator = comparator.reversed();
-        }
-        this.cpus.sort(comparator);
-    }
-
-    private Comparator<CraftingCPUStatus> getComparatorForSortMode() {
-        return switch (cpuSortMode) {
-            case CRAFTING -> CPU_COMPARATOR_CRAFTING;
-            case AUTOMATION -> CPU_COMPARATOR_AUTOMATION;
-            case STORAGE_MEMORY -> CPU_COMPARATOR_STORAGE;
-            case COPROCESSORS -> CPU_COMPARATOR_COPROCESSORS;
-            default -> CPU_COMPARATOR;
-        };
+        this.cpus.sort(getComparatorFor(this.cpuSortMode, this.cpuSortDirection));
     }
 
     public static Comparator<CraftingCPUStatus> getComparatorFor(CPUSortBy sortBy, SortDir sortDirection) {
@@ -185,6 +173,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
             case AUTOMATION -> CPU_COMPARATOR_AUTOMATION;
             case STORAGE_MEMORY -> CPU_COMPARATOR_STORAGE;
             case COPROCESSORS -> CPU_COMPARATOR_COPROCESSORS;
+            case PRIORITY -> CPU_COMPARATOR_PRIORITY;
             default -> CPU_COMPARATOR;
         };
         return sortDirection == SortDir.DESCENDING ? comparator.reversed() : comparator;

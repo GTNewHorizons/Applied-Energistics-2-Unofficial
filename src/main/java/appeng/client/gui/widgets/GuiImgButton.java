@@ -1027,6 +1027,12 @@ public class GuiImgButton extends GuiButton implements ITooltip {
                     ButtonToolTips.SortBy,
                     ButtonToolTips.NumberOfCoProcessors);
             this.registerApp(
+                    16 * 13 + 11,
+                    Settings.CPU_SORT_BY,
+                    CPUSortBy.PRIORITY,
+                    ButtonToolTips.SortBy,
+                    ButtonToolTips.CPUPriority);
+            this.registerApp(
                     8 * 16 + 7,
                     Settings.ACTIONS,
                     ActionItems.RESHUFFLE_MODE_PARTITION,

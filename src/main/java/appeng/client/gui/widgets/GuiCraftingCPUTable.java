@@ -4,9 +4,14 @@ import java.io.IOException;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -80,6 +85,9 @@ public class GuiCraftingCPUTable {
     private final GuiImgButton cpuSortDirectionButton;
     private final GuiImgButton cpuPriorityDisplayButton;
 
+    @Nullable
+    private Map<Integer, Integer> frozenOrder;
+
     private String selectedCPUName = "";
     private static final DecimalFormat DF = new DecimalFormat("#.##");
 
@@ -130,6 +138,9 @@ public class GuiCraftingCPUTable {
 
     public void drawScreen() {
         updateButtonPositions(parent.getGuiLeft(), parent.getGuiTop());
+        if (this.frozenOrder != null && !GuiScreen.isShiftKeyDown()) {
+            this.frozenOrder = null;
+        }
         final List<CraftingCPUStatus> cpus = getSortedCPUs();
         final int selectedCpuSerial = container.selectedCpuSerial;
 
@@ -484,7 +495,8 @@ public class GuiCraftingCPUTable {
         return Math.round(font.getStringWidth(priorityLabel(priority)) * scale) + 2 * padX;
     }
 
-    private static int drawPriorityChip(FontRenderer font, int left, int top, int height, float scale, int padX, int priority) {
+    private static int drawPriorityChip(FontRenderer font, int left, int top, int height, float scale, int padX,
+            int priority) {
         final String label = priorityLabel(priority);
         final int width = priorityChipWidth(font, priority, scale, padX);
         final int fill = opaque(
@@ -587,6 +599,7 @@ public class GuiCraftingCPUTable {
     public boolean actionPerformed(GuiButton btn, boolean backwards) {
         if (btn == this.cpuSortButton || btn == this.cpuSortDirectionButton || btn == this.cpuPriorityDisplayButton) {
             cycleSetting((GuiImgButton) btn, backwards);
+            this.frozenOrder = null;
             return true;
         }
         return false;
@@ -635,6 +648,7 @@ public class GuiCraftingCPUTable {
             if (GuiScreen.isShiftKeyDown()) {
                 final CraftingCPUStatus hovered = hitCpu(x - CPU_TABLE_WIDTH, y);
                 if (hovered != null) {
+                    freezeOrder();
                     final int step = AEBaseGui.isCtrlKeyDown() ? PRIORITY_STEP_LARGE : PRIORITY_STEP_SMALL;
                     sendCPUPriority(hovered.getSerial(), dwheel > 0 ? step : -step);
                     return true;
@@ -724,7 +738,23 @@ public class GuiCraftingCPUTable {
                 ContainerCPUTable.getComparatorFor(
                         (CPUSortBy) this.cpuSortButton.getCurrentValue(),
                         (SortDir) this.cpuSortDirectionButton.getCurrentValue()));
+        final Map<Integer, Integer> order = this.frozenOrder;
+        if (order != null) {
+            cpus.sort(Comparator.comparingInt(cpu -> order.getOrDefault(cpu.getSerial(), Integer.MAX_VALUE)));
+        }
         return cpus;
+    }
+
+    private void freezeOrder() {
+        if (this.frozenOrder != null) {
+            return;
+        }
+        final List<CraftingCPUStatus> cpus = getSortedCPUs();
+        final Map<Integer, Integer> order = new HashMap<>();
+        for (int i = 0; i < cpus.size(); i++) {
+            order.put(cpus.get(i).getSerial(), i);
+        }
+        this.frozenOrder = order;
     }
 
     private void updateButtonPositions(int guiLeft, int guiTop) {

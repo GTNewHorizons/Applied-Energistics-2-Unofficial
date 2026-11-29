@@ -595,6 +595,7 @@ gui.tooltips.appliedenergistics2.ItemName=Item name
 gui.tooltips.appliedenergistics2.ResetDiagnostics=Reset Diagnostics
 gui.tooltips.appliedenergistics2.ResetStats=Double-click to reset diagnostics
 gui.tooltips.appliedenergistics2.CPUName=CPU Name
+gui.tooltips.appliedenergistics2.CPUPriority=Priority
 gui.tooltips.appliedenergistics2.CPUPriorityDisplay=Priority Display
 gui.tooltips.appliedenergistics2.CPUPriorityDisplay_Badge=Badge before the CPU name
 gui.tooltips.appliedenergistics2.CPUPriorityDisplay_Compact=Small number in the row corner

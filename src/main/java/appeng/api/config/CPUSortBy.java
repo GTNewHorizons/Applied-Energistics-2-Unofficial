@@ -5,5 +5,6 @@ public enum CPUSortBy {
     CRAFTING,
     AUTOMATION,
     STORAGE_MEMORY,
-    COPROCESSORS
+    COPROCESSORS,
+    PRIORITY
 }
