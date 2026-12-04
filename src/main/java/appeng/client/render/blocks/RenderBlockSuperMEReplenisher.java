@@ -26,7 +26,9 @@ public class RenderBlockSuperMEReplenisher extends BaseBlockRender<BlockSuperMER
 
         final boolean enableAO = renderer.enableAO;
         final Tessellator tess = Tessellator.instance;
-        final FlippableIcon icon = new FlippableIcon(ExtraBlockTextures.BlockSuperMEReplenisherStatus.getIcon());
+        final ExtraBlockTextures statusTexture = status == 1 ? ExtraBlockTextures.BlockSuperMEReplenisherInsert
+                : ExtraBlockTextures.BlockSuperMEReplenisherExtract;
+        final FlippableIcon icon = new FlippableIcon(statusTexture.getIcon());
 
         try {
             this.preRenderInWorld(block, world, x, y, z, renderer);
@@ -47,7 +49,7 @@ public class RenderBlockSuperMEReplenisher extends BaseBlockRender<BlockSuperMER
                     default -> 1.0f;
                 };
                 tess.setBrightness(block.getMixedBrightnessForBlock(world, adjacentX, adjacentY, adjacentZ));
-                tess.setColorOpaque_F(status == -1 ? shade : 0.0f, status == 1 ? shade : 0.0f, 0.0f);
+                tess.setColorOpaque_F(shade, shade, shade);
 
                 // Keep the overlay aligned with the base texture after rotation.
                 final IIcon base = block.getIcon(world, x, y, z, side.ordinal());
