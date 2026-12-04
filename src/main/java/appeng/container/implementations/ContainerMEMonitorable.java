@@ -1320,26 +1320,14 @@ public class ContainerMEMonitorable extends AEBaseContainer
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer p, int idx) {
-        if (Platform.isClient()) {
-            return null;
-        }
-
-        final AppEngSlot clickSlot = (AppEngSlot) this.inventorySlots.get(idx); // require AE SLots!
-
-        if (!this.isValidSrcSlotForTransfer(clickSlot)) {
-            return null;
-        }
-
-        ItemStack result = super.transferStackInSlot(p, idx);
-
-        if (result == null && clickSlot != null && clickSlot.getHasStack() && clickSlot.isPlayerSide()) {
-            ItemStack tis = clickSlot.getStack();
-            tis = this.shiftStoreItem(tis);
-            clickSlot.putStack(tis);
-            this.detectAndSendChanges();
-        }
-
+        super.transferStackInSlot(p, idx);
         return null;
+    }
+
+    @Override
+    protected void onUnhandledPlayerShiftClick(final AppEngSlot slot) {
+        slot.putStack(this.shiftStoreItem(slot.getStack()));
+        this.detectAndSendChanges();
     }
 
     protected ItemStack shiftStoreItem(@Nonnull final ItemStack input) {
