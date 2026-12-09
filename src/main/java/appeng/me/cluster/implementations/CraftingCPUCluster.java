@@ -455,17 +455,16 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                             leftover = ((CraftingLink) this.myLastLink).injectItems(outputToSend, type);
                         }
 
-                        if (this.finalOutput.isEmpty()) {
-                            this.completeJob();
+                        if (!this.tryCompleteJob()) {
+                            this.updateCPU();
                         }
-
-                        this.updateCPU();
 
                         return leftover; // ignore it.
                     }
 
                     // 2000
                     this.inventory.injectItems(what, type);
+                    this.tryCompleteJob();
                     return null;
                 }
 
@@ -501,17 +500,17 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         }
                     }
 
-                    if (this.finalOutput.isEmpty()) {
-                        this.completeJob();
+                    if (!this.tryCompleteJob()) {
+                        this.updateCPU();
                     }
 
-                    this.updateCPU();
                     this.markDirty();
 
                     return leftover; // ignore it.
                 }
 
                 this.inventory.injectItems(insert, type);
+                this.tryCompleteJob();
                 this.markDirty();
 
                 return what;
@@ -568,8 +567,11 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
     }
 
-    protected void completeJob() {
-        if (this.hasRemainingTasks()) return; // dont complete if still working
+    private boolean tryCompleteJob() {
+        if (this.isComplete || !this.waitingFor.isEmpty() || this.hasRemainingTasks()) {
+            return false;
+        }
+
         if (this.myLastLink != null) {
             ((CraftingLink) this.myLastLink).markDone();
             this.myLastLink = null;
@@ -595,6 +597,10 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         this.craftCancelListeners.clear(); // complete listener will clean external state
         // so cancel listener is not called here.
         this.craftUpdateListeners.clear();
+        this.finalOutput.reset();
+        this.updateCPU();
+        this.markDirty();
+        return true;
     }
 
     protected EntityPlayerMP getPlayerByName(String playerName) {
@@ -1142,10 +1148,12 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
     public ICraftingLink submitJob(final IGrid g, final ICraftingJob job, final BaseActionSource src,
             final ICraftingRequester requestingMachine) {
+        final IAEStack<?> currentOutput = this.finalOutput.get();
         if (requestingMachine == null && this.myLastLink != null
                 && this.myLastLink.isStandalone()
                 && this.isBusy()
-                && this.finalOutput.get().isSameType(job.getOutput())
+                && currentOutput != null
+                && currentOutput.isSameType(job.getOutput())
                 && this.availableStorage >= this.usedStorage + job.getByteTotal()) {
             return mergeJob(g, job, src, requestingMachine);
         }
@@ -2422,9 +2430,9 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                     postCraftingStatusChange(aes.copy());
                 }
 
-                completeJob();
                 updateCPU();
             }
+            tryCompleteJob();
         }
 
         public IAEStack<?> getOriginalOutput() {
@@ -2445,7 +2453,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             this.fakeCrafting = false;
             this.originalOutput = null;
             this.patternOutputs = null;
-            this.outputs.resetStatus();
+            this.outputs = AEApi.instance().storage().createAEStackList();
         }
 
         public boolean isFinalOutput(IAEStack<?> aes) {
