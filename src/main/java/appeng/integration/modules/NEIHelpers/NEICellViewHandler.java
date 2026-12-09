@@ -45,7 +45,9 @@ public class NEICellViewHandler implements IUsageHandler {
         }
     }
 
-    private static final ResourceLocation SLOT_TEXTURE_LOCATION = new ResourceLocation("nei", "textures/slot.png");
+    private static final ResourceLocation SLOT_TEXTURE_LOCATION = new ResourceLocation(
+            "nei",
+            "textures/gui/recipe/catalyst_slot.png");
     private static final int OFFSET_X = 2;
     private static final int INFO_OFFSET_Y = 4;
     private static final int ITEMS_OFFSET_Y = INFO_OFFSET_Y + Minecraft.getMinecraft().fontRenderer.FONT_HEIGHT * 2 + 6;
