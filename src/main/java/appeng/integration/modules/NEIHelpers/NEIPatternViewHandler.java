@@ -37,7 +37,9 @@ import codechicken.nei.recipe.IUsageHandler;
 
 public class NEIPatternViewHandler implements IUsageHandler {
 
-    public static final ResourceLocation SLOT_TEXTURE_LOCATION = new ResourceLocation("nei", "textures/slot.png");
+    public static final ResourceLocation SLOT_TEXTURE_LOCATION = new ResourceLocation(
+            "nei",
+            "textures/gui/recipe/catalyst_slot.png");
     public static final ResourceLocation ARROW_TEXTURE = new ResourceLocation(
             "textures/gui/container/crafting_table.png");
 

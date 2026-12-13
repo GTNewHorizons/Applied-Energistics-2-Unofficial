@@ -201,28 +201,34 @@ public class AdaptorIInventory extends InventoryAdaptor {
             return null;
         }
 
-        final ItemStack left = itemsToAdd.copy();
-        int invLimit = this.i.getInventoryStackLimit();
+        int left = itemsToAdd.stackSize;
+        final int invLimit = this.i.getInventoryStackLimit();
 
         final int perOperationLimit = this.skipStackSizeCheck ? invLimit
                 : Math.min(invLimit, itemsToAdd.getMaxStackSize());
         final int inventorySize = this.i.getSizeInventory();
 
+        // Reused for isItemValidForSlot checks, so the stack (and its NBT) is only copied when a slot keeps it.
+        ItemStack next = null;
+
         // go over empty slots first if needed
         if (insertionMode != InsertionMode.DEFAULT) {
             for (int slot = 0; slot < inventorySize; slot++) {
-                final ItemStack next = left.copy();
-                next.stackSize = Math.min(perOperationLimit, next.stackSize);
+                if (next == null) {
+                    next = itemsToAdd.copy();
+                }
+                next.stackSize = Math.min(perOperationLimit, left);
 
                 if (this.i.isItemValidForSlot(slot, next) && this.i.getStackInSlot(slot) == null) {
                     final int inserted = next.stackSize;
                     if (modulate) {
                         this.i.setInventorySlotContents(slot, next);
                         this.i.markDirty();
+                        next = null;
                     }
-                    left.stackSize -= inserted;
+                    left -= inserted;
 
-                    if (left.stackSize <= 0) {
+                    if (left <= 0) {
                         return null;
                     }
                 }
@@ -231,29 +237,32 @@ public class AdaptorIInventory extends InventoryAdaptor {
 
         // exit early if only empty slots are desired
         if (insertionMode == InsertionMode.ONLY_EMPTY) {
-            return left;
+            return copyWithSize(itemsToAdd, left);
         }
 
         for (int slot = 0; slot < inventorySize; slot++) {
-            final ItemStack next = left.copy();
-            next.stackSize = Math.min(perOperationLimit, next.stackSize);
+            if (next == null) {
+                next = itemsToAdd.copy();
+            }
+            next.stackSize = Math.min(perOperationLimit, left);
 
             if (this.i.isItemValidForSlot(slot, next)) {
                 final ItemStack is = this.i.getStackInSlot(slot);
                 if (is == null) {
-                    left.stackSize -= next.stackSize;
+                    left -= next.stackSize;
 
                     if (modulate) {
                         this.i.setInventorySlotContents(slot, next);
                         this.i.markDirty();
+                        next = null;
                     }
 
-                    if (left.stackSize <= 0) {
+                    if (left <= 0) {
                         return null;
                     }
-                } else if (Platform.isSameItemPrecise(is, left) && is.stackSize < perOperationLimit) {
+                } else if (Platform.isSameItemPrecise(is, itemsToAdd) && is.stackSize < perOperationLimit) {
                     final int room = perOperationLimit - is.stackSize;
-                    final int used = Math.min(left.stackSize, room);
+                    final int used = Math.min(left, room);
 
                     if (modulate) {
                         is.stackSize += used;
@@ -261,15 +270,21 @@ public class AdaptorIInventory extends InventoryAdaptor {
                         this.i.markDirty();
                     }
 
-                    left.stackSize -= used;
-                    if (left.stackSize <= 0) {
+                    left -= used;
+                    if (left <= 0) {
                         return null;
                     }
                 }
             }
         }
 
-        return left;
+        return copyWithSize(itemsToAdd, left);
+    }
+
+    private static ItemStack copyWithSize(final ItemStack stack, final int size) {
+        final ItemStack copy = stack.copy();
+        copy.stackSize = size;
+        return copy;
     }
 
     private boolean canRemoveStackFromSlot(final int x, final ItemStack is) {

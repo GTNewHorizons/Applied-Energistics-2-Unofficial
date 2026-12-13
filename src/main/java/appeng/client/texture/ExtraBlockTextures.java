@@ -177,8 +177,8 @@ public enum ExtraBlockTextures {
     BlockSpatialNetworkRelayConnected("BlockSpatialNetworkRelayConnected"),
     BlockSpatialLinkChamberFrontFull("BlockSpatialLinkChamberFrontFull"),
 
-    BlockSuperMEReplenisherDraw("BlockSuperMEReplenisherDraw"),
-    BlockSuperMEReplenisherExt("BlockSuperMEReplenisherExt"),;
+    BlockSuperMEReplenisherInsert("replenisher/BlockSuperMEReplenisherInsert"),
+    BlockSuperMEReplenisherExtract("replenisher/BlockSuperMEReplenisherExtract");
 
     private final String name;
     private IIcon IIcon;
