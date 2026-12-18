@@ -3,17 +3,21 @@ package appeng.test.me.crafting;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,11 +36,13 @@ import appeng.api.util.WorldCoord;
 import appeng.core.AEConfig;
 import appeng.core.features.AEFeature;
 import appeng.helpers.PatternHelper;
+import appeng.helpers.UltimatePatternHelper;
 import appeng.me.cache.CraftingGridCache;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.test.mockme.MockGrid;
 import appeng.tile.crafting.TileCraftingTile;
 import appeng.util.inv.MEInventoryCrafting;
+import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 
 public class CraftingCPUClusterFunctionalTest {
@@ -204,6 +210,46 @@ public class CraftingCPUClusterFunctionalTest {
     }
 
     @Test
+    void sharedFluidByproductDoesNotPreventCompletion() {
+        final var product = AEItemStack.create(new ItemStack(Blocks.glass));
+        final var water = AEFluidStack.create(new FluidStack(FluidRegistry.WATER, 1000));
+        final var waterProducedByFinalPattern = water.copy().setStackSize(2000);
+        startTwoStageCraft(water, product, waterProducedByFinalPattern);
+        returnOutput(water);
+        tick();
+
+        returnOutput(product);
+        assertFalse(cpu.completed());
+
+        final IAEStack<?> excess = returnOutput(water.copy().setStackSize(2001));
+        assertAll(
+                () -> assertTrue(cpu.completed()),
+                () -> assertFalse(cpu.isBusy()),
+                () -> assertNull(cpu.getFinalMultiOutput()),
+                () -> assertEquals(2001, excess.getStackSize()));
+    }
+
+    @Test
+    void lateIntermediateByproductCompletesJobAfterRequestedOutput() {
+        final var product = AEItemStack.create(new ItemStack(Blocks.glass));
+        final var water = AEFluidStack.create(new FluidStack(FluidRegistry.WATER, 1000));
+        startTwoStageCraft(water, product);
+        final AtomicInteger completions = new AtomicInteger();
+        cpu.addOnCompleteListener((output, count, elapsedTime) -> completions.incrementAndGet());
+        tick();
+
+        returnOutput(product);
+        assertFalse(cpu.completed());
+        assertEquals(0, completions.get());
+
+        assertNull(returnOutput(water));
+        assertTrue(cpu.completed());
+        assertFalse(cpu.isBusy());
+        tick();
+        assertEquals(1, completions.get());
+    }
+
+    @Test
     void breakingClusterWithInvalidatedCoreKeepsJob() {
         cpu.prepare(pattern, 64, 128);
         cpu.core.updateStatus(cpu);
@@ -223,6 +269,41 @@ public class CraftingCPUClusterFunctionalTest {
 
     private void tick() {
         cpu.updateCraftingLogic(grid, energy, cache);
+    }
+
+    private void startTwoStageCraft(IAEStack<?> firstByproduct, IAEStack<?>... finalOutputs) {
+        final var cobblestone = AEItemStack.create(new ItemStack(Blocks.cobblestone, 8));
+        final var stone = AEItemStack.create(new ItemStack(Blocks.stone));
+        final var firstPattern = processingPattern(cobblestone, stone, firstByproduct);
+        final var finalPattern = processingPattern(stone, finalOutputs);
+        cache.addCraftingOption(medium, firstPattern);
+        cache.addCraftingOption(medium, finalPattern);
+        cpu.prepare(firstPattern, 1, 8);
+        cpu.addCrafting(finalPattern, 1);
+        cpu.trackFinalOutput(finalOutputs[0]);
+
+        tick();
+        assertEquals(1, medium.pushes);
+        assertNull(returnOutput(stone));
+    }
+
+    private IAEStack<?> returnOutput(IAEStack<?> output) {
+        return cpu.injectItems(output, Actionable.MODULATE, new BaseActionSource());
+    }
+
+    private static ICraftingPatternDetails processingPattern(IAEStack<?> input, IAEStack<?>... outputs) {
+        final ItemStack encoded = AEApi.instance().definitions().items().encodedUltimatePattern().maybeStack(1).get();
+        final NBTTagList inputTags = new NBTTagList();
+        inputTags.appendTag(input.toNBTGeneric());
+        final NBTTagList outputTags = new NBTTagList();
+        for (final IAEStack<?> output : outputs) {
+            outputTags.appendTag(output.toNBTGeneric());
+        }
+        final NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag("in", inputTags);
+        tag.setTag("out", outputTags);
+        encoded.setTagCompound(tag);
+        return new UltimatePatternHelper(encoded);
     }
 
     private static void withCraftingLog(Runnable action) {
@@ -274,7 +355,11 @@ public class CraftingCPUClusterFunctionalTest {
         }
 
         private void trackFinalOutput(int crafts) {
-            finalOutput.init(AEItemStack.create(new ItemStack(Blocks.stone)).setStackSize(crafts * 8L));
+            trackFinalOutput(AEItemStack.create(new ItemStack(Blocks.stone)).setStackSize(crafts * 8L));
+        }
+
+        private void trackFinalOutput(IAEStack<?> output) {
+            finalOutput.init(output);
         }
 
         private void enableFakeCrafting(int crafts) {
