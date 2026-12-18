@@ -1,5 +1,6 @@
 package appeng.tile.misc;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -14,7 +15,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
+import appeng.api.config.Settings;
 import appeng.api.config.Upgrades;
+import appeng.api.config.YesNo;
 import appeng.api.definitions.IItemDefinition;
 import appeng.api.definitions.ITileDefinition;
 import appeng.api.implementations.IUpgradeableHost;
@@ -58,6 +61,7 @@ public class TileCrystalGrowthChamber extends AENetworkPowerTile
         final ITileDefinition growerDefinition = AEApi.instance().definitions().blocks().crystalGrowthChamber();
         upgrades = new DefinitionUpgradeInventory(growerDefinition, this, 3);
         settings = new ConfigManager(this);
+        settings.registerSetting(Settings.AUTO_EJECT, YesNo.NO);
     }
 
     @TileEvent(TileEventType.WORLD_NBT_WRITE)
@@ -120,7 +124,7 @@ public class TileCrystalGrowthChamber extends AENetworkPowerTile
 
     @Override
     public TickingRequest getTickingRequest(final IGridNode node) {
-        return new TickingRequest(1, 20, true, false);
+        return new TickingRequest(1, 20, !hasPendingOutput(), false);
     }
 
     @Override
@@ -182,7 +186,8 @@ public class TileCrystalGrowthChamber extends AENetworkPowerTile
     @Override
     public TickRateModulation tickingRequest(final IGridNode node, final int ticksSinceLastCall) {
         boolean hasWork = false;
-        if (simulatePower()) {
+        final boolean hasPower = simulatePower();
+        if (hasPower) {
             for (int i = 0; i < inv.getSizeInventory(); i++) {
                 ItemStack is = inv.getStackInSlot(i);
                 if (is != null) {
@@ -198,12 +203,65 @@ public class TileCrystalGrowthChamber extends AENetworkPowerTile
             }
 
             hasWork |= tryCreateFluix();
-        } else return TickRateModulation.SLOWER;
+            if (hasWork) consumePower();
+            updateMeta(hasWork);
+        }
 
-        if (hasWork) consumePower();
-        updateMeta(hasWork);
+        if (hasPendingOutput()) {
+            ejectOutput();
+            if (!hasWork && hasPendingOutput()) return TickRateModulation.SLOWER;
+        }
 
-        return hasWork ? TickRateModulation.URGENT : TickRateModulation.SLEEP;
+        if (hasWork) return TickRateModulation.URGENT;
+        return hasPower ? TickRateModulation.SLEEP : TickRateModulation.SLOWER;
+    }
+
+    public boolean toggleAutoEject() {
+        final boolean enabled = settings.getSetting(Settings.AUTO_EJECT) != YesNo.YES;
+        settings.putSetting(Settings.AUTO_EJECT, enabled ? YesNo.YES : YesNo.NO);
+        return enabled;
+    }
+
+    private boolean hasPendingOutput() {
+        if (settings.getSetting(Settings.AUTO_EJECT) != YesNo.YES) return false;
+        for (int slot = 0; slot < inv.getSizeInventory(); slot++) {
+            final ItemStack stack = inv.getStackInSlot(slot);
+            if (stack != null && !isItemValidForSlot(slot, stack)) return true;
+        }
+        return false;
+    }
+
+    private void ejectOutput() {
+        final List<InventoryAdaptor> destinations = new ArrayList<>(ForgeDirection.VALID_DIRECTIONS.length);
+        for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            final int x = xCoord + side.offsetX;
+            final int y = yCoord + side.offsetY;
+            final int z = zCoord + side.offsetZ;
+            if (!worldObj.blockExists(x, y, z)) continue;
+            final InventoryAdaptor destination = InventoryAdaptor.getAdaptor(
+                    worldObj.getTileEntity(x, y, z),
+                    side.getOpposite(),
+                    InventoryAdaptor.ALLOW_ITEMS | InventoryAdaptor.FOR_INSERTS);
+            if (destination != null) destinations.add(destination);
+        }
+        if (destinations.isEmpty()) return;
+
+        boolean movedItems = false;
+        for (int slot = 0; slot < inv.getSizeInventory(); slot++) {
+            final ItemStack stack = inv.getStackInSlot(slot);
+            if (stack == null || isItemValidForSlot(slot, stack)) continue;
+
+            ItemStack remaining = stack.copy();
+            for (final InventoryAdaptor destination : destinations) {
+                remaining = destination.addItems(remaining);
+                if (remaining == null) break;
+            }
+            if (remaining == null || remaining.stackSize < stack.stackSize) {
+                setInventorySlotContents(slot, remaining);
+                movedItems = true;
+            }
+        }
+        if (movedItems) saveChanges();
     }
 
     private boolean tryCreateFluix() {
@@ -281,5 +339,10 @@ public class TileCrystalGrowthChamber extends AENetworkPowerTile
     }
 
     @Override
-    public void updateSetting(IConfigManager manager, Enum settingName, Enum newValue) {}
+    public void updateSetting(IConfigManager manager, Enum settingName, Enum newValue) {
+        if (settingName == Settings.AUTO_EJECT && worldObj != null && !worldObj.isRemote) {
+            saveChanges();
+            gridChanged();
+        }
+    }
 }
