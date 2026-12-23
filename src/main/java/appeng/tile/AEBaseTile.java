@@ -41,6 +41,7 @@ import appeng.api.util.ICommonTile;
 import appeng.api.util.IConfigManager;
 import appeng.api.util.IConfigurableObject;
 import appeng.api.util.IOrientable;
+import appeng.container.AEBaseContainer;
 import appeng.core.AELog;
 import appeng.core.features.IStackSrc;
 import appeng.helpers.ICustomNameObject;
@@ -191,6 +192,12 @@ public class AEBaseTile extends TileEntity implements IOrientable, ICommonTile, 
                 this.markForUpdate();
             }
         }
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        AEBaseContainer.closeAll(this);
     }
 
     @Override

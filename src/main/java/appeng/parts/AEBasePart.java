@@ -60,6 +60,7 @@ import appeng.api.util.AECableType;
 import appeng.api.util.AEColor;
 import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IConfigManager;
+import appeng.container.AEBaseContainer;
 import appeng.core.sync.GuiBridge;
 import appeng.helpers.ICustomNameObject;
 import appeng.helpers.IInterfaceHost;
@@ -275,6 +276,7 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
     @Override
     public void removeFromWorld() {
         this.proxy.invalidate();
+        AEBaseContainer.closeAll(this);
     }
 
     @Override

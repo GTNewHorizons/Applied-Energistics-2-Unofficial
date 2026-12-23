@@ -135,26 +135,31 @@ public class ContainerSuperMEReplenisher extends AEBaseContainer implements IVir
         this.tile.getAEInventoryByName(StorageName.CONFIG).putAEStackInSlot(slot, null);
     }
 
+    private boolean isCellInUse(final int slotId, final ItemStack replacement) {
+        if (slotId < 0 || slotId >= 6) return false;
+        final ItemStack current = this.getSlot(slotId).getStack();
+        if (current == null || !(current.getItem() instanceof IStorageCell currentCell)) return false;
+
+        if (isServer()) {
+            this.totalBytes.set(this.tile.getTotalBytes());
+            this.usedBytes.set(this.tile.getUsedBytes());
+        }
+        final long newBytes = replacement != null && replacement.getItem() instanceof IStorageCell newCell
+                ? newCell.getBytesLong(replacement)
+                : 0;
+        return this.totalBytes.get() + newBytes - this.usedBytes.get() < currentCell.getBytesLong(current);
+    }
+
     @Override
     public ItemStack slotClick(int slotId, int clickedButton, int mode, EntityPlayer player) {
-        if (slotId >= 0 && slotId < 6) {
-            final ItemStack current = this.tile.getCellInventory().getStackInSlot(slotId);
-            if (current != null) {
-                if (current.getItem() instanceof IStorageCell currentCell) {
-                    final long currentBytes = currentCell.getBytesLong(current);
-                    if (!(this.totalBytes.get() - this.usedBytes.get() >= currentBytes)) {
-                        final ItemStack hand = player.inventory.getItemStack();
-                        if (hand != null && hand.getItem() instanceof IStorageCell handCell) {
-                            if (!((this.totalBytes.get() + handCell.getBytesLong(hand) - this.usedBytes.get()
-                                    >= currentBytes))) {
-                                return null;
-                            }
-                        } else return null;
-                    }
-                }
-            }
-        }
+        if (this.isCellInUse(slotId, mode == 0 ? player.inventory.getItemStack() : null)) return null;
         return super.slotClick(slotId, clickedButton, mode, player);
+    }
+
+    @Override
+    public void swapSlotContents(final int slotA, final int slotB) {
+        if (this.isCellInUse(slotA, null) || this.isCellInUse(slotB, null)) return;
+        super.swapSlotContents(slotA, slotB);
     }
 
     @Override
