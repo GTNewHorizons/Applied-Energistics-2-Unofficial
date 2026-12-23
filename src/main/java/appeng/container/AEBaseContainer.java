@@ -499,7 +499,7 @@ public abstract class AEBaseContainer extends Container {
             final AppEngSlot cs = (AppEngSlot) inventorySlot;
             final ItemStack destination = cs.getStack();
 
-            if (!cs.isPlayerSide() && cs instanceof SlotFake slotFake) {
+            if (!cs.isPlayerSide() && cs instanceof SlotFake slotFake && slotFake.isEnabled()) {
                 if (Platform.isSameItemPrecise(destination, stackInSlot)) {
                     return null;
                 } else if (destination == null) {
@@ -544,7 +544,7 @@ public abstract class AEBaseContainer extends Container {
                 slotFake.putStack(stackInSlot.copy());
                 slotFake.onSlotChanged();
                 this.updateSlot(slotFake);
-                return result;
+                return null;
             }
         }
 
@@ -679,11 +679,19 @@ public abstract class AEBaseContainer extends Container {
             }
         }
 
-        clickSlot.putStack(stackInSlot.copy());
-        this.updateSlot(clickSlot);
+        if (transferred) {
+            clickSlot.putStack(stackInSlot.copy());
+            this.updateSlot(clickSlot);
+            return result;
+        }
 
-        return transferred ? result : null;
+        if (clickSlot.isPlayerSide()) {
+            this.onUnhandledPlayerShiftClick(clickSlot);
+        }
+        return null;
     }
+
+    protected void onUnhandledPlayerShiftClick(final AppEngSlot slot) {}
 
     @Override
     public boolean canInteractWith(final EntityPlayer entityplayer) {
