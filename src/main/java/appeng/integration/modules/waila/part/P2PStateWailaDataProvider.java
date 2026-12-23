@@ -68,7 +68,7 @@ public final class P2PStateWailaDataProvider extends BasePartWailaDataProvider {
                 }
 
                 final long freq = nbtData.getLong(TAG_P2P_FREQUENCY);
-                final String freqTooltip = String.format("%X", freq).replaceAll("(.{4})", "$0 ").trim();
+                final String freqTooltip = String.format("%016X", freq).replaceAll("(.{4})", "$0 ").trim();
 
                 final String local = ButtonToolTips.P2PFrequency.getLocal();
 
