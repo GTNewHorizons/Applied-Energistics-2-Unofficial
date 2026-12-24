@@ -569,6 +569,8 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
         final InvTracker inv = this.trackedById.get(id);
         if (inv != null) {
             if (slot < 0 || slot >= inv.numSlots || slot >= inv.patterns.getSizeInventory()) return;
+            // The interface may have been removed before the packet arrives
+            if (inv.machine.getGridNode(ForgeDirection.UNKNOWN) == null) return;
 
             final ItemStack handStack = player.inventory.getItemStack();
 

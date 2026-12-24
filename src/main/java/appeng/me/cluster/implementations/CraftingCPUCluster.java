@@ -12,11 +12,7 @@ package appeng.me.cluster.implementations;
 
 import static appeng.util.Platform.*;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.lang.reflect.Method;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -1568,17 +1564,6 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
     }
 
-    protected NBTTagCompound persistListeners(int from, List<?> listeners) throws IOException {
-        NBTTagCompound tagListeners = new NBTTagCompound();
-        for (int i = from; i < listeners.size(); i++) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            ObjectOutputStream saveListener = new ObjectOutputStream(out);
-            saveListener.writeObject(listeners.get(i));
-            tagListeners.setByteArray(String.valueOf(i), out.toByteArray());
-        }
-        return tagListeners;
-    }
-
     public void writeToNBT(final NBTTagCompound data) {
         data.setTag("finalOutput", this.finalOutput.writeNbt());
         data.setTag("inventory", inventory.writeInventory());
@@ -1590,14 +1575,6 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         data.setInteger("craftingAllowMode", this.craftingAllowMode.ordinal());
         if (sourcePlayer != null) {
             data.setString("sourcePlayer", this.sourcePlayer);
-        }
-        try {
-            data.setTag("craftCompleteListeners", persistListeners(1, craftCompleteListeners));
-            data.setTag("onCancelListeners", persistListeners(0, craftCancelListeners));
-            data.setTag("craftStatusListeners", persistListeners(0, craftUpdateListeners));
-        } catch (IOException e) {
-            // should not affect normal persistence even if there's mistake here.
-            AELog.error(e, "Could not save notification listeners to NBT");
         }
 
         if (!this.playersFollowingCurrentCraft.isEmpty()) {
@@ -1670,18 +1647,6 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
     }
 
-    protected <T> void unpersistListeners(int from, List<T> toAdd, NBTTagCompound tagCompound)
-            throws IOException, ClassNotFoundException {
-        if (tagCompound != null) {
-            int i = from;
-            byte[] r;
-            while ((r = tagCompound.getByteArray(String.valueOf(i))).length != 0) {
-                toAdd.add((T) new ObjectInputStream(new ByteArrayInputStream(r)).readObject());
-                i++;
-            }
-        }
-    }
-
     public void readFromNBT(final NBTTagCompound data) {
         this.inventory.readInventory((NBTTagList) data.getTag("inventory"));
         this.waiting = data.getBoolean("waiting");
@@ -1733,15 +1698,6 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             for (int index = 0; index < ntl.tagCount(); index++) {
                 this.playersFollowingCurrentCraft.add(ntl.getStringTagAt(index));
             }
-        }
-
-        try {
-            unpersistListeners(1, craftCompleteListeners, data.getCompoundTag("craftCompleteListeners"));
-            unpersistListeners(0, craftCancelListeners, data.getCompoundTag("onCancelListeners"));
-            unpersistListeners(0, craftUpdateListeners, data.getCompoundTag("craftStatusListeners"));
-        } catch (IOException | ClassNotFoundException e) {
-            // should not affect normal persistence even if there's mistake here.
-            AELog.error(e, "Could not load notification listeners from NBT");
         }
 
         if (data.getTag("unreadNotifications") instanceof NBTTagList unreadNotificationsTag) {

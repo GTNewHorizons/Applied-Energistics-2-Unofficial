@@ -398,6 +398,10 @@ public class TileDrive extends AENetworkInvTile implements IChestOrDrive, IPrior
 
         @Override
         public AccessRestriction getReshuffleAccess() {
+            // A replaced handler still points at a cell that has left the drive
+            if (this.drive.isInvalid() || !this.drive.cellsMap.get(this.getStackType()).contains(this)) {
+                return AccessRestriction.NO_ACCESS;
+            }
             return this.drive.getReshuffleAccess();
         }
     }
