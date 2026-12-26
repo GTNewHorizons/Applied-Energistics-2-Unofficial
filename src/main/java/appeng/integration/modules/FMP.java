@@ -96,6 +96,9 @@ public class FMP implements IIntegrationModule, IPartFactory, IPartConverter, IF
         this.createAndRegister(blocks.quartz(), 0);
         this.createAndRegister(blocks.quartzPillar(), 0);
         this.createAndRegister(blocks.quartzChiseled(), 0);
+        this.createAndRegister(blocks.quartzGlass(), 0);
+        this.createAndRegister(blocks.quartzVibrantGlass(), 0);
+        this.createAndRegister(blocks.fluix(), 0);
         this.createAndRegister(blocks.skyStone(), 0);
         this.createAndRegister(blocks.skyStone(), 1);
         this.createAndRegister(blocks.skyStone(), 2);
