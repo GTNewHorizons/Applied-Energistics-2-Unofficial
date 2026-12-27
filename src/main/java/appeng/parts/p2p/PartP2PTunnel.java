@@ -387,7 +387,7 @@ public abstract class PartP2PTunnel<T extends PartP2PTunnel> extends PartBasicSt
         return this.output;
     }
 
-    void setOutput(final boolean output) {
+    public void setOutput(final boolean output) {
         this.output = output;
     }
 
