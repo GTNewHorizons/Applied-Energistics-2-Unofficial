@@ -248,12 +248,13 @@ public class TileChest extends AENetworkPowerTile implements IMEChest, IFluidHan
         final MEInventoryHandler ih = new MEInventoryHandler(h, h.getStackType()) {
 
             @Override
-            public AccessRestriction getReshuffleAccess() {
+            protected boolean isAttached() {
                 final MEMonitorHandler current = TileChest.this.cellMap.get(this.getStackType());
-                // A replaced handler still points at a cell that has left the chest
-                if (TileChest.this.isInvalid() || current == null || current.getInternal() != h) {
-                    return AccessRestriction.NO_ACCESS;
-                }
+                return !TileChest.this.isInvalid() && current != null && current.getInternal() == h;
+            }
+
+            @Override
+            public AccessRestriction getReshuffleAccess() {
                 return TileChest.this.getReshuffleAccess();
             }
         };

@@ -313,6 +313,7 @@ public class TileIOPort extends AENetworkInvTile
         }
         if (this.cells == inv) {
             this.currentCell = null;
+            this.cachedInventory = null;
         }
         if (this.cells == inv || this.upgrades == inv) {
             this.updateTask();

@@ -28,6 +28,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.apache.commons.lang3.ArrayUtils;
+
 import com.google.common.base.Optional;
 
 import appeng.api.AEApi;
@@ -397,11 +399,12 @@ public class TileDrive extends AENetworkInvTile implements IChestOrDrive, IPrior
         }
 
         @Override
+        protected boolean isAttached() {
+            return !this.drive.isInvalid() && ArrayUtils.contains(this.drive.invBySlot, this);
+        }
+
+        @Override
         public AccessRestriction getReshuffleAccess() {
-            // A replaced handler still points at a cell that has left the drive
-            if (this.drive.isInvalid() || !this.drive.cellsMap.get(this.getStackType()).contains(this)) {
-                return AccessRestriction.NO_ACCESS;
-            }
             return this.drive.getReshuffleAccess();
         }
     }
