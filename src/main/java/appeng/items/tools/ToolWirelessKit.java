@@ -3,6 +3,7 @@ package appeng.items.tools;
 import java.util.EnumSet;
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.Entity;
@@ -11,7 +12,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -38,6 +38,8 @@ import appeng.server.ServerHelper;
 import appeng.tile.networking.TileWirelessBase;
 import appeng.util.ConfigManager;
 import appeng.util.Platform;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 public class ToolWirelessKit extends AEBaseItem implements IGuiItem {
 
@@ -119,15 +121,19 @@ public class ToolWirelessKit extends AEBaseItem implements IGuiItem {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     protected void addCheckedInformation(ItemStack is, EntityPlayer player, final List<String> lines,
             boolean displayMoreInfo) {
         final IConfigManager cm = getConfigManager(is);
         final WirelessToolMode currentMode = (WirelessToolMode) cm.getSetting(Settings.WIRELESS_TOOL_MODE);
+        final String modeSwitchKey = GameSettings.getKeyDisplayString(ServerHelper.WIRELESS_MODE_SWITCH.getKeyCode());
+        final String extraActionKey = GameSettings.getKeyDisplayString(ServerHelper.WIRELESS_EXTRA_ACTION.getKeyCode());
+        final String sneakKey = GameSettings
+                .getKeyDisplayString(Minecraft.getMinecraft().gameSettings.keyBindSneak.getKeyCode());
+
         lines.add(WirelessMessages.Mode.getLocal(currentMode.getLocal()));
-        lines.add(
-                WirelessMessages.ModeToggle
-                        .getLocal(GameSettings.getKeyDisplayString(ServerHelper.WIRELESS_MODE_SWITCH.getKeyCode())));
-        lines.add(WirelessMessages.SuperClear.getLocal());
+        lines.add(WirelessMessages.ModeToggle.getLocal(modeSwitchKey));
+        lines.add(WirelessMessages.SuperClear.getLocal(sneakKey, extraActionKey));
 
         final NBTTagCompound tag = ItemStackNBT.get(is);
 
@@ -166,8 +172,8 @@ public class ToolWirelessKit extends AEBaseItem implements IGuiItem {
                     }
 
                     if (mode == AdvancedWirelessToolMode.Queueing)
-                        lines.add(WirelessMessages.AdvancedQueueingHubQol.getLocal());
-                    else lines.add(WirelessMessages.AdvancedBindingHubQol.getLocal());
+                        lines.add(WirelessMessages.AdvancedQueueingHubQol.getLocal(extraActionKey));
+                    else lines.add(WirelessMessages.AdvancedBindingHubQol.getLocal(extraActionKey));
                 } else {
                     final NBTTagCompound line;
                     if (mode == AdvancedWirelessToolMode.Queueing)
@@ -198,7 +204,7 @@ public class ToolWirelessKit extends AEBaseItem implements IGuiItem {
                     }
                 }
 
-                lines.add(WirelessMessages.AdvancedHowToggle.getLocal(EnumChatFormatting.ITALIC));
+                lines.add(WirelessMessages.AdvancedHowToggle.getLocal(sneakKey));
             }
 
             case Super -> {
