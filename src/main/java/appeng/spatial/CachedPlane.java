@@ -31,6 +31,7 @@ import appeng.api.util.WorldCoord;
 import appeng.core.AELog;
 import appeng.core.worlddata.WorldData;
 import appeng.util.Platform;
+import appeng.util.StructureObserverCompat;
 
 public class CachedPlane {
 
@@ -316,6 +317,9 @@ public class CachedPlane {
                 c.resetRelightChecks();
                 c.generateSkylightMap();
                 c.isModified = true;
+                for (int cy = this.y_offset >> 4; cy <= (this.y_offset + this.y_size - 1) >> 4; cy++) {
+                    StructureObserverCompat.notifySectionChanged(this.world, c.xPosition, cy, c.zPosition);
+                }
             }
         }
 
