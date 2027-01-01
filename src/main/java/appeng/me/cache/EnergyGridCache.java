@@ -198,9 +198,22 @@ public class EnergyGridCache implements IEnergyGrid {
         this.availableTicksSinceUpdate++;
     }
 
+    private void clearLocalSeen() {
+        if (!this.localSeen.isEmpty() && !(this.localSeen.size() == 1 && this.localSeen.remove(this))) {
+            this.localSeen.clear();
+        }
+    }
+
     @Override
     public double extractAEPower(final double amt, final Actionable mode, final PowerMultiplier pm) {
-        this.localSeen.clear();
+        if (this.infinite) {
+            final double scaled = pm.multiply(amt);
+            if (mode == Actionable.MODULATE) {
+                this.tickDrainPerTick += scaled;
+            }
+            return pm.divide(scaled);
+        }
+        this.clearLocalSeen();
         return pm.divide(this.extractAEPower(pm.multiply(amt), mode, this.localSeen));
     }
 
@@ -467,7 +480,7 @@ public class EnergyGridCache implements IEnergyGrid {
 
     @Override
     public double injectPower(final double amt, final Actionable mode) {
-        this.localSeen.clear();
+        this.clearLocalSeen();
         return this.injectAEPower(amt, mode, this.localSeen);
     }
 
@@ -500,7 +513,7 @@ public class EnergyGridCache implements IEnergyGrid {
 
     @Override
     public double getEnergyDemand(final double maxRequired) {
-        this.localSeen.clear();
+        this.clearLocalSeen();
         return this.getEnergyDemand(maxRequired, this.localSeen);
     }
 
