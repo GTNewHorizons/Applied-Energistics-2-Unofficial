@@ -37,16 +37,25 @@ import appeng.api.storage.ICellInventory;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.ISaveProvider;
 import appeng.api.storage.StorageChannel;
+import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
 import appeng.tile.inventory.IAEStackInventory;
+import appeng.util.item.FluidList;
+import appeng.util.item.HashBasedItemList;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 
 public abstract class CellInventory<StackType extends IAEStack<StackType>> implements ICellInventory<StackType> {
 
     private static final String STACK_SLOT = "#";
     private static final String STACK_SLOT_COUNT = "@";
+
+    private StackType[] slotStacks;
+    private NBTTagCompound[] slotTags;
+    private Reference2IntOpenHashMap<StackType> slotMap;
+
     protected final NBTTagCompound tagCompound;
     protected final ISaveProvider container;
     private int maxTypes = 63;
@@ -228,7 +237,7 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
                 if (mode == Actionable.MODULATE) {
                     l.setStackSize(l.getStackSize() + remainingItemSlots);
                     this.updateItemCount(remainingItemSlots);
-                    this.saveChanges();
+                    this.saveCountChange(l);
                 }
 
                 return cardVoidOverflow ? null : r;
@@ -236,7 +245,7 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
                 if (mode == Actionable.MODULATE) {
                     l.setStackSize(l.getStackSize() + input.getStackSize());
                     this.updateItemCount(input.getStackSize());
-                    this.saveChanges();
+                    this.saveCountChange(l);
                 }
 
                 return null;
@@ -267,7 +276,7 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
 
                         this.cellStacks.add(toWrite);
                         this.updateItemCount(toWrite.getStackSize());
-                        this.saveChanges();
+                        this.saveAddedStack(toWrite);
                     }
                     return cardVoidOverflow ? null : toReturn;
                 }
@@ -275,7 +284,7 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
                 if (mode == Actionable.MODULATE) {
                     this.updateItemCount(input.getStackSize());
                     this.cellStacks.add(input);
-                    this.saveChanges();
+                    this.saveAddedStack(input);
                 }
 
                 return null;
@@ -306,7 +315,7 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
                 if (mode == Actionable.MODULATE) {
                     this.updateItemCount(-l.getStackSize());
                     l.setStackSize(0);
-                    this.saveChanges();
+                    this.saveRemovedStack(l);
                 }
             } else {
                 results.setStackSize(size);
@@ -314,7 +323,7 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
                 if (mode == Actionable.MODULATE) {
                     l.setStackSize(l.getStackSize() - size);
                     this.updateItemCount(-size);
-                    this.saveChanges();
+                    this.saveCountChange(l);
                 }
             }
         }
@@ -331,9 +340,149 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
         this.tagCompound.setLong(getStackCountTag(), this.storedCount);
     }
 
+    // Exact classes only: an addon subclass may override saveChanges() and must not be bypassed
+    private boolean supportsIncrementalSave() {
+        return getClass() == ItemCellInventory.class || getClass() == FluidCellInventory.class;
+    }
+
+    private boolean canUseIncrementalSave() {
+        return this.supportsIncrementalSave() && this.slotMap != null;
+    }
+
+    private void saveCountChange(final StackType stack) {
+        if (!this.canUseIncrementalSave()) {
+            this.saveChanges();
+            return;
+        }
+
+        final int slot = this.slotMap.getInt(stack);
+        final long newSize = stack.getStackSize();
+        if (slot < 0 || slot >= this.storedTypes
+                || this.slotStacks[slot] != stack
+                || this.slotTags[slot] == null
+                || newSize <= 0) {
+            this.saveChanges();
+            return;
+        }
+
+        this.slotTags[slot].setLong("Cnt", newSize);
+        this.tagCompound.setLong(STACK_SLOT_COUNT + slot, newSize);
+
+        if (this.container != null) {
+            this.container.saveChanges(this);
+        }
+    }
+
+    private void saveAddedStack(final StackType template) {
+        if (!this.canUseIncrementalSave()) {
+            this.saveChanges();
+            return;
+        }
+
+        final StackType stored = this.cellStacks.findPrecise(template);
+        final int slot = this.storedTypes;
+        if (stored == null || stored.getStackSize() <= 0
+                || slot < 0
+                || slot >= this.slotStacks.length
+                || this.slotMap.containsKey(stored)) {
+            this.saveChanges();
+            return;
+        }
+
+        final NBTTagCompound g = new NBTTagCompound();
+        stored.writeToNBT(g);
+        this.tagCompound.setTag(STACK_SLOT + slot, g);
+        this.tagCompound.setLong(STACK_SLOT_COUNT + slot, stored.getStackSize());
+
+        this.slotStacks[slot] = stored;
+        this.slotTags[slot] = g;
+        this.slotMap.put(stored, slot);
+
+        this.storedTypes = (short) (slot + 1);
+        this.tagCompound.setShort(getStackTypeTag(), this.storedTypes);
+
+        if (this.container != null) {
+            this.container.saveChanges(this);
+        }
+    }
+
+    private void saveRemovedStack(final StackType stack) {
+        if (!this.canUseIncrementalSave() || stack.isMeaningful()) {
+            this.saveChanges();
+            return;
+        }
+
+        final boolean removedFromList;
+        if (this.cellStacks instanceof HashBasedItemList itemList) {
+            removedFromList = itemList.remove((IAEItemStack) stack);
+        } else if (this.cellStacks instanceof FluidList fluidList) {
+            removedFromList = fluidList.remove((IAEFluidStack) stack);
+        } else {
+            removedFromList = false;
+        }
+
+        if (!removedFromList) {
+            this.saveChanges();
+            return;
+        }
+
+        final int slot = this.slotMap.removeInt(stack);
+        final int last = this.storedTypes - 1;
+        if (slot < 0 || slot > last || this.slotStacks[slot] != stack) {
+            this.saveChanges();
+            return;
+        }
+
+        if (slot != last) {
+            final StackType moved = this.slotStacks[last];
+            final NBTTagCompound movedTag = this.slotTags[last];
+            this.slotStacks[slot] = moved;
+            this.slotTags[slot] = movedTag;
+            this.slotMap.put(moved, slot);
+            this.tagCompound.setTag(STACK_SLOT + slot, movedTag);
+            this.tagCompound.setLong(STACK_SLOT_COUNT + slot, moved.getStackSize());
+        }
+
+        this.slotStacks[last] = null;
+        this.slotTags[last] = null;
+        this.tagCompound.removeTag(STACK_SLOT + last);
+        this.tagCompound.removeTag(STACK_SLOT_COUNT + last);
+
+        this.storedTypes = (short) last;
+        if (this.storedTypes == 0) {
+            this.tagCompound.removeTag(getStackTypeTag());
+            this.storedCount = 0;
+            this.tagCompound.removeTag(getStackCountTag());
+        } else {
+            this.tagCompound.setShort(getStackTypeTag(), this.storedTypes);
+            if (this.storedCount == 0) {
+                this.tagCompound.removeTag(getStackCountTag());
+            }
+        }
+
+        if (this.container != null) {
+            this.container.saveChanges(this);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     protected void saveChanges() {
         // cellItems.clean();
         long itemCount = 0;
+
+        final boolean trackSlots = this.supportsIncrementalSave();
+        if (trackSlots) {
+            if (this.slotStacks == null || this.slotStacks.length < this.maxTypes) {
+                this.slotStacks = (StackType[]) new IAEStack[this.maxTypes];
+                this.slotTags = new NBTTagCompound[this.maxTypes];
+            }
+            if (this.slotMap == null) {
+                this.slotMap = new Reference2IntOpenHashMap<>(16);
+                this.slotMap.defaultReturnValue(-1);
+            } else {
+                this.slotMap.clear();
+            }
+        }
 
         // add new pretty stuff...
         int x = 0;
@@ -342,18 +491,37 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
             itemCount += v.getStackSize();
 
             final NBTBase c = this.tagCompound.getTag(STACK_SLOT + x);
+            final NBTTagCompound nbt;
 
-            if (c instanceof NBTTagCompound nbt) {
+            if (c instanceof NBTTagCompound existing) {
+                nbt = existing;
                 v.writeToNBT(nbt);
             } else {
-                final NBTTagCompound g = new NBTTagCompound();
-                v.writeToNBT(g);
-                this.tagCompound.setTag(STACK_SLOT + x, g);
+                nbt = new NBTTagCompound();
+                v.writeToNBT(nbt);
+                this.tagCompound.setTag(STACK_SLOT + x, nbt);
             }
 
             this.tagCompound.setLong(STACK_SLOT_COUNT + x, v.getStackSize());
 
+            if (trackSlots && x < this.slotStacks.length) {
+                this.slotStacks[x] = v;
+                this.slotTags[x] = nbt;
+                this.slotMap.put(v, x);
+            }
+
             x++;
+        }
+
+        if (trackSlots) {
+            if (x > this.slotStacks.length) {
+                this.slotMap = null;
+            } else {
+                for (int i = x; i < this.storedTypes && i < this.slotStacks.length; i++) {
+                    this.slotStacks[i] = null;
+                    this.slotTags[i] = null;
+                }
+            }
         }
 
         final short oldStoredItems = this.storedTypes;

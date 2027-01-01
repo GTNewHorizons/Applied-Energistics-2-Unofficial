@@ -178,6 +178,10 @@ public final class HashBasedItemList implements IItemList<IAEItemStack> {
         this.records.add(itemStack);
     }
 
+    public boolean remove(final IAEItemStack stack) {
+        return stack != null && this.records.remove(stack);
+    }
+
     @Override
     public IAEStackType<IAEItemStack> getStackType() {
         return ITEM_STACK_TYPE;

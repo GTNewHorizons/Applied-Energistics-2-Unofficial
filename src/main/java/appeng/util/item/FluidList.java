@@ -172,6 +172,10 @@ public final class FluidList implements IItemList<IAEFluidStack> {
         this.records.add(fluid);
     }
 
+    public boolean remove(final IAEFluidStack stack) {
+        return stack != null && this.records.remove(stack);
+    }
+
     @Override
     public IAEStackType<IAEFluidStack> getStackType() {
         return FLUID_STACK_TYPE;
