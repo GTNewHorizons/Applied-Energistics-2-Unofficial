@@ -505,6 +505,7 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
             return true;
         }
         this.myPass = iteration;
+        this.iterationItems = null;
         this.getDepth(type).push(this);
         return false;
     }
