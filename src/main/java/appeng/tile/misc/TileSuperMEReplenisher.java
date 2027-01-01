@@ -208,7 +208,7 @@ public class TileSuperMEReplenisher extends AENetworkTile
     private TickRateModulation doWork(final IStorageGrid storage) {
         for (int i = 0; i < this.config.getSizeInventory(); i++) {
             final IAEStack<?> config = this.config.getAEStackInSlot(i);
-            if (config == null) continue;
+            if (config == null || config.getStackSize() < 1) continue;
             final IAEStackType<?> type = config.getStackType();
             final IAEStack<?> stored = this.storage.findPrecise(config);
 

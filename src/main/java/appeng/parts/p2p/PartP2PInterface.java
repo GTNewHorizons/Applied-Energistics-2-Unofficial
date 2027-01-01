@@ -47,6 +47,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.IConfigManager;
+import appeng.container.AEBaseContainer;
 import appeng.core.sync.GuiBridge;
 import appeng.helpers.DualityInterface;
 import appeng.helpers.IInterfaceHost;
@@ -192,6 +193,7 @@ public class PartP2PInterface extends PartP2PTunnelStatic<PartP2PInterface>
             duality.setStorage(new AppEngInternalInventory(this, NUMBER_OF_STORAGE_SLOTS));
             duality.setSlotInv(new WrapperInvSlot(duality.getStorage()));
             duality.sharedInventory = false;
+            AEBaseContainer.closeAll(this);
         }
     }
 
@@ -216,6 +218,7 @@ public class PartP2PInterface extends PartP2PTunnelStatic<PartP2PInterface>
             duality.setStorage(p2p.duality.getStorage());
             duality.setSlotInv(p2p.duality.getSlotInv());
             duality.sharedInventory = true;
+            AEBaseContainer.closeAll(this);
         }
     }
 

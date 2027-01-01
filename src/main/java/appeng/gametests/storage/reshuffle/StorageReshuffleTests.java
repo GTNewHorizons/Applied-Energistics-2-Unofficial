@@ -389,7 +389,7 @@ public final class StorageReshuffleTests {
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 140)
-    public static void missingDestinationRestoresItemsToTheirSource(GameTestHelper helper) {
+    public static void removedSourceCellsLeaveItemsPending(GameTestHelper helper) {
         Fixture fixture = placeFixture(helper);
         ItemStack firstSourceCell = cell1k();
         ItemStack secondSourceCell = cell1k();
@@ -433,13 +433,13 @@ public final class StorageReshuffleTests {
                         "wait for rollback reshuffle completion",
                         40,
                         () -> assertDone(helper, fixture.reshuffler))
-                .thenExecute("verify source rollback", () -> {
-                    assertStoredAmount(helper, removedCells[0].getStackInSlot(0), Blocks.cobblestone, 64);
-                    assertStoredAmount(helper, removedCells[0].getStackInSlot(1), Blocks.cobblestone, 32);
+                .thenExecute("verify pending items", () -> {
+                    assertStoredAmount(helper, removedCells[0].getStackInSlot(0), Blocks.cobblestone, 0);
+                    assertStoredAmount(helper, removedCells[0].getStackInSlot(1), Blocks.cobblestone, 0);
                     helper.assertEquals(
-                            0L,
+                            96L,
                             pendingAmount(fixture.reshuffler, Blocks.cobblestone),
-                            "Direct rollback should not leave pending items");
+                            "Items should wait in the reshuffler when their cells are gone");
                 }).thenSucceed();
     }
 

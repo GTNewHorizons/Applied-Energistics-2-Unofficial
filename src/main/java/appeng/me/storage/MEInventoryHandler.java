@@ -98,10 +98,18 @@ public class MEInventoryHandler<T extends IAEStack<T>> implements IMEInventoryHa
         this.myPartitionList = myPartitionList;
     }
 
+    /**
+     * Whether the storage behind this handler is still in place. Handlers that outlive it must not move any stacks.
+     */
+    protected boolean isAttached() {
+        return true;
+    }
+
     @Override
     public T injectItems(final T input, final Actionable type, final BaseActionSource src) {
-        if (!this.canAccept(input) || src instanceof ReshuffleActionSource
-                && !this.getReshuffleAccess().hasPermission(AccessRestriction.WRITE)) {
+        if (!this.isAttached() || !this.canAccept(input)
+                || src instanceof ReshuffleActionSource
+                        && !this.getReshuffleAccess().hasPermission(AccessRestriction.WRITE)) {
             return input;
         }
 
@@ -110,8 +118,9 @@ public class MEInventoryHandler<T extends IAEStack<T>> implements IMEInventoryHa
 
     @Override
     public T extractItems(final T request, final Actionable type, final BaseActionSource src) {
-        if (!this.hasReadAccess || src instanceof ReshuffleActionSource
-                && !this.getReshuffleAccess().hasPermission(AccessRestriction.READ)) {
+        if (!this.isAttached() || !this.hasReadAccess
+                || src instanceof ReshuffleActionSource
+                        && !this.getReshuffleAccess().hasPermission(AccessRestriction.READ)) {
             return null;
         }
         if (this.isExtractFilterActive() && !this.myExtractPartitionList.isEmpty()) {

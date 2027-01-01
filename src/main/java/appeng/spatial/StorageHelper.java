@@ -64,7 +64,7 @@ public class StorageHelper {
             return entity;
         }
 
-        if (oldWorld == null) {
+        if (oldWorld == null || entity.isDead) {
             return entity;
         }
         if (newWorld == null) {
