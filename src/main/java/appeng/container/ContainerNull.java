@@ -18,6 +18,8 @@ import net.minecraft.inventory.Container;
  */
 public class ContainerNull extends Container {
 
+    public static final ContainerNull INSTANCE = new ContainerNull();
+
     @Override
     public boolean canInteractWith(final EntityPlayer entityplayer) {
         return false;

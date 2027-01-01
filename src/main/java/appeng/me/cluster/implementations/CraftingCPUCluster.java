@@ -646,9 +646,9 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         return null;
     }
 
-    protected ArrayList<IAEStack<?>> getExtractItems(IAEStack ingredient, ICraftingPatternDetails patternDetails) {
-        ArrayList<IAEStack<?>> list = new ArrayList<>();
+    protected List<IAEStack<?>> getExtractItems(IAEStack ingredient, ICraftingPatternDetails patternDetails) {
         if (patternDetails.canSubstitute() && ingredient instanceof IAEItemStack aiss) {
+            final ArrayList<IAEStack<?>> list = new ArrayList<>();
             for (IAEItemStack fuzz : this.inventory.findFuzzy(aiss, FuzzyMode.IGNORE_ALL)) {
                 if (!patternDetails.isCraftable() && fuzz.getStackSize() <= 0) continue;
                 if (patternDetails.isCraftable()) {
@@ -679,19 +679,28 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                     list.add(ais);
                 }
             }
-        } else {
-            final IAEStack<?> extractItems = this.inventory.extractItems(ingredient, Actionable.SIMULATE);
-            if (extractItems != null && extractItems.getStackSize() == ingredient.getStackSize()) {
-                list.add(extractItems);
-                return list;
-            }
+            return list;
         }
-        return list;
+        final IAEStack<?> extractItems = this.inventory.extractItems(ingredient, Actionable.SIMULATE);
+        if (extractItems != null && extractItems.getStackSize() == ingredient.getStackSize()) {
+            return Collections.singletonList(extractItems);
+        }
+        return Collections.emptyList();
     }
 
     protected boolean canCraft(final ICraftingPatternDetails details, final List<IAEStack<?>> condensedInputs) {
-        for (IAEStack<?> g : condensedInputs) {
-            if (getExtractItems(g, details).isEmpty()) {
+        final boolean canSub = details.canSubstitute();
+        for (int i = 0, size = condensedInputs.size(); i < size; i++) {
+            final IAEStack<?> g = condensedInputs.get(i);
+            if (!canSub || !(g instanceof IAEItemStack)) {
+                if (g == null) {
+                    return false;
+                }
+                final IAEStack<?> avail = this.inventory.findPrecise((IAEStack) g);
+                if (avail == null || avail.getStackSize() <= 0 || avail.getStackSize() < g.getStackSize()) {
+                    return false;
+                }
+            } else if (getExtractItems(g, details).isEmpty()) {
                 return false;
             }
         }
@@ -919,8 +928,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         // check if there is enough power
                         if (eg.extractAEPower(sum, Actionable.SIMULATE, PowerMultiplier.CONFIG) < sum - 0.01) continue;
 
-                        craftingInventory = craftable ? new MEInventoryCrafting(new ContainerNull(), 3, 3)
-                                : new MEInventoryCrafting(new ContainerNull(), expandedInputs.size(), 1);
+                        craftingInventory = craftable ? new MEInventoryCrafting(ContainerNull.INSTANCE, 3, 3)
+                                : new MEInventoryCrafting(ContainerNull.INSTANCE, expandedInputs.size(), 1);
 
                         // Check if all items can be used for crafting.
                         boolean found = false;
