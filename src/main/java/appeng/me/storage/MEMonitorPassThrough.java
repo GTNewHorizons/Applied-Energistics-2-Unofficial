@@ -25,6 +25,7 @@ import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
+import appeng.me.cache.NetworkMonitor;
 import appeng.util.IterationCounter;
 import appeng.util.Platform;
 import appeng.util.inv.ItemListIgnoreCrafting;
@@ -52,6 +53,18 @@ public class MEMonitorPassThrough<T extends IAEStack<T>> extends MEPassThrough<T
         }
 
         this.monitor = null;
+        // Nobody to tell: skip the two full scans. Null while the super constructor runs.
+        if (this.listeners == null || this.listeners.isEmpty()) {
+            super.setInternal(i);
+            if (i instanceof IMEMonitor) {
+                this.monitor = (IMEMonitor<T>) i;
+                // A NetworkMonitor is listened to from the first listener on, see addListener
+                if (!(i instanceof NetworkMonitor)) {
+                    this.monitor.addListener(this, this.monitor);
+                }
+            }
+            return;
+        }
         final IItemList<T> before = this.getInternal() == null ? this.getWrappedChannel().createList()
                 : this.getInternal().getAvailableItems(
                         new ItemListIgnoreCrafting(this.getWrappedChannel().createList()),
@@ -102,7 +115,11 @@ public class MEMonitorPassThrough<T extends IAEStack<T>> extends MEPassThrough<T
 
     @Override
     public void addListener(final IMEMonitorHandlerReceiver l, final Object verificationToken) {
+        final boolean wasEmpty = this.listeners.isEmpty();
         this.listeners.put(l, verificationToken);
+        if (wasEmpty && this.monitor instanceof NetworkMonitor) {
+            this.monitor.addListener(this, this.monitor);
+        }
     }
 
     @Override
