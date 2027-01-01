@@ -10,6 +10,7 @@
 
 package appeng.me.cache;
 
+import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -29,7 +30,6 @@ import javax.annotation.Nullable;
 import org.jetbrains.annotations.NotNull;
 
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Lists;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
@@ -55,7 +55,7 @@ import appeng.util.item.PrioritizedNetworkItemList;
 public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
 
     @Nonnull
-    private static final Deque<NetworkMonitor<?>> GLOBAL_DEPTH = Lists.newLinkedList();
+    private static final Deque<NetworkMonitor<?>> GLOBAL_DEPTH = new ArrayDeque<>();
 
     @Nonnull
     private final GridStorageCache myGridCache;
@@ -66,7 +66,8 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
     private final IItemList<T> cachedList;
 
     @Nonnull
-    private final Map<IMEMonitorHandlerReceiver, Object> listeners;
+    private Map<IMEMonitorHandlerReceiver, Object> listeners;
+    private int notifying = 0;
 
     private boolean sendEvent = false;
     private boolean hasChanged = false;
@@ -99,6 +100,10 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
 
     @Override
     public void addListener(final IMEMonitorHandlerReceiver l, final Object verificationToken) {
+        // A MEMonitorPassThrough may start listening while we iterate: copy, so the iterator stays valid
+        if (this.notifying > 0) {
+            this.listeners = new HashMap<>(this.listeners);
+        }
         this.listeners.put(l, verificationToken);
     }
 
@@ -276,16 +281,21 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
 
     private void notifyListenersOfChange(final Iterable<IAEStack<?>> diff, final BaseActionSource src) {
         this.hasChanged = true;
-        final Iterator<Entry<IMEMonitorHandlerReceiver, Object>> i = this.getListeners();
+        this.notifying++;
+        try {
+            final Iterator<Entry<IMEMonitorHandlerReceiver, Object>> i = this.getListeners();
 
-        while (i.hasNext()) {
-            final Entry<IMEMonitorHandlerReceiver, Object> o = i.next();
-            final IMEMonitorHandlerReceiver receiver = o.getKey();
-            if (receiver.isValid(o.getValue())) {
-                receiver.postChange(this, diff, src);
-            } else {
-                i.remove();
+            while (i.hasNext()) {
+                final Entry<IMEMonitorHandlerReceiver, Object> o = i.next();
+                final IMEMonitorHandlerReceiver receiver = o.getKey();
+                if (receiver.isValid(o.getValue())) {
+                    receiver.postChange(this, diff, src);
+                } else {
+                    i.remove();
+                }
             }
+        } finally {
+            this.notifying--;
         }
     }
 
@@ -294,7 +304,7 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
     }
 
     protected void postChange(final boolean add, final Iterable<IAEStack<?>> changes, final BaseActionSource src) {
-        if (localDepthSemaphore > 0 || GLOBAL_DEPTH.contains(this)) {
+        if (localDepthSemaphore > 0) {
             return;
         }
 
@@ -352,16 +362,21 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
     void forceUpdate() {
         this.hasChanged = true;
 
-        final Iterator<Entry<IMEMonitorHandlerReceiver, Object>> i = this.getListeners();
-        while (i.hasNext()) {
-            final Entry<IMEMonitorHandlerReceiver, Object> o = i.next();
-            final IMEMonitorHandlerReceiver receiver = o.getKey();
+        this.notifying++;
+        try {
+            final Iterator<Entry<IMEMonitorHandlerReceiver, Object>> i = this.getListeners();
+            while (i.hasNext()) {
+                final Entry<IMEMonitorHandlerReceiver, Object> o = i.next();
+                final IMEMonitorHandlerReceiver receiver = o.getKey();
 
-            if (receiver.isValid(o.getValue())) {
-                receiver.onListUpdate();
-            } else {
-                i.remove();
+                if (receiver.isValid(o.getValue())) {
+                    receiver.onListUpdate();
+                } else {
+                    i.remove();
+                }
             }
+        } finally {
+            this.notifying--;
         }
     }
 
