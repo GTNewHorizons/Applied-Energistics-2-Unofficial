@@ -38,12 +38,14 @@ import appeng.api.networking.security.PlayerSource;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.IMENetworkInventory;
 import appeng.api.storage.StorageChannel;
+import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
 import appeng.me.cache.SecurityCache;
 import appeng.util.SortedArrayList;
 import appeng.util.inv.ItemListIgnoreCrafting;
+import appeng.util.item.ItemList;
 import appeng.util.item.NetworkItemList;
 import appeng.util.item.PrioritizedNetworkItemList;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
@@ -514,10 +516,15 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
      * connected network inventories.
      */
     @Override
+    @SuppressWarnings("unchecked")
     public Collection<T> getSortedFuzzyItems(Collection<T> out, T fuzzyItem, FuzzyMode fuzzyMode, int iteration) {
         if (this.diveIteration(this, Actionable.SIMULATE, iteration)) {
             return out;
         }
+
+        final Optional<Predicate<T>> fuzzyFilter = fuzzyItem instanceof IAEItemStack ais
+                ? Optional.of((Predicate<T>) ItemList.createFuzzyPredicate(ais, fuzzyMode))
+                : Optional.empty();
 
         final List<IMEInventoryHandler<T>> priorityInventory = this.priorityInventory;
         final int size = priorityInventory.size();
@@ -526,7 +533,7 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
 
             if (!invObject.isAutoCraftingInventory()) {
                 final IItemList inv = invObject
-                        .getAvailableItems((IItemList) invObject.getStackType().createList(), iteration);
+                        .getAvailableItems((IItemList) invObject.getStackType().createList(), iteration, fuzzyFilter);
                 if (!inv.isEmpty()) {
                     final Collection fzlist = inv.findFuzzy(fuzzyItem, fuzzyMode);
                     out.addAll(fzlist);
