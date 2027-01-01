@@ -15,7 +15,9 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.Map.Entry;
 import java.util.NavigableMap;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.function.Predicate;
 
 import javax.annotation.Nonnull;
 
@@ -268,6 +270,26 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
         }
         for (final CachedItemStack is : this.memory.values()) {
             out.addStorage(is.aeStack);
+        }
+        if (out instanceof ItemFilterList) adaptor.getAvailableItems(out, iteration);
+        return out;
+    }
+
+    @Override
+    public IItemList<IAEItemStack> getAvailableItems(final IItemList<IAEItemStack> out, int iteration,
+            Optional<Predicate<IAEItemStack>> filter) {
+        if (!filter.isPresent()) {
+            return getAvailableItems(out, iteration);
+        }
+        if (!init) {
+            this.onTick();
+            init = true;
+        }
+        final Predicate<IAEItemStack> pred = filter.get();
+        for (final CachedItemStack is : this.memory.values()) {
+            if (is.aeStack != null && is.aeStack.isMeaningful() && pred.test(is.aeStack)) {
+                out.addStorage(is.aeStack);
+            }
         }
         if (out instanceof ItemFilterList) adaptor.getAvailableItems(out, iteration);
         return out;

@@ -12,12 +12,15 @@ package appeng.util.item;
 
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.NavigableSet;
 import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -275,6 +278,33 @@ public final class ItemList implements IItemList<IAEItemStack> {
             initNavigableSet();
         }
         return this.records.subSet(low, true, high, true).descendingSet();
+    }
+
+    /** Matches exactly the item stacks {@link #findFuzzy} would return. */
+    public static Predicate<IAEItemStack> createFuzzyPredicate(final IAEItemStack filter, final FuzzyMode fuzzy) {
+        final AEItemStack ais = (AEItemStack) filter;
+        final boolean ore = ais.isOre();
+        final List<IAEItemStack> equivalents = ore ? ais.getDefinition().getIsOre().getAEEquivalents()
+                : Collections.singletonList(filter);
+
+        // low, high pairs
+        final List<AEItemStack> bounds = new ArrayList<>(equivalents.size() * 2);
+        for (final IAEItemStack is : equivalents) {
+            final boolean ignoreMeta = ore && is.getItemDamage() == OreDictionary.WILDCARD_VALUE;
+            bounds.add((AEItemStack) ((AEItemStack) is).getLow(fuzzy, ignoreMeta));
+            bounds.add((AEItemStack) ((AEItemStack) is).getHigh(fuzzy, ignoreMeta));
+        }
+
+        return stack -> {
+            final AEItemStack candidate = (AEItemStack) stack;
+            for (int i = 0; i < bounds.size(); i += 2) {
+                // compareTo orders by item ID first, so another item is never inside a range
+                if (candidate.compareTo(bounds.get(i)) >= 0 && candidate.compareTo(bounds.get(i + 1)) <= 0) {
+                    return true;
+                }
+            }
+            return false;
+        };
     }
 
     private void initNavigableSet() {

@@ -99,6 +99,9 @@ public class PartExportBus extends PartBaseExportBus<IAEItemStack> implements IC
 
             for (final IAEItemStack o : fzlist) {
                 this.pushItemIntoTarget(energy, gridInv, o);
+                if (this.itemToSend <= 0) {
+                    break;
+                }
             }
         }
     }
