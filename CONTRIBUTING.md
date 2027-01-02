@@ -1,5 +1,7 @@
 # How to contribute
 
+🌐 **Languages:** [English](CONTRIBUTING.md) | [Українська](CONTRIBUTING_uk.md)
+
 We want to keep it as easy as possible to contribute changes to support
 the growth and stability of AE2. There are a few guidelines that we
 need contributors to follow so that we can have a chance of keeping on
@@ -49,8 +51,8 @@ Providing as many details as possible does help us to find and resolve the issue
   * This is revison branch that is under active development.
   * Only target release branches if you are certain your fix must be on that
     branch.
-  * To quickly create a topic branch based on the development branch; `git 
-    checkout -b fix/master/my_contribution branch`. Please avoid working 
+  * To quickly create a topic branch based on the development branch;  
+    `git checkout -b fix/master/my_contribution branch`. Please avoid working 
     directly on the `active development` branch.
 * Make commits of logical units.
 * Check for unnecessary whitespace with `git diff --check` before committing.

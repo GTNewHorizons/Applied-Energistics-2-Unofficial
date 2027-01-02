@@ -1,6 +1,8 @@
 
 # Applied-Energistics-2-Unofficial
 
+🌐 **Languages:** [English](CHANGELOG-2.1.1.0.md) | [Українська](CHANGELOG-2.1.1.0_uk.md)
+
 Changelog of Applied-Energistics-2-Unofficial.
 
 
