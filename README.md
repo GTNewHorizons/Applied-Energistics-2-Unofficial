@@ -4,6 +4,8 @@
 
 # Applied Energistics 2 Unofficial
 
+🌐 **Languages:** [English](README.md) | [Українська](README_uk.md)
+
 ## Table of Contents
 
 * [About](#about)
